@@ -13,8 +13,6 @@ services:
         fromDatabase:
           name: gastos-fasmuspin-db
           property: connectionString
-      - key: CODIGO_ACCESO
-        generateValue: true
 
 databases:
   - name: gastos-fasmuspin-db

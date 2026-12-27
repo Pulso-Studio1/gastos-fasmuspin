@@ -1,13 +1,11 @@
 // Aportes FAMUSPIN: servidor de la app de gastos compartidos.
 // Sirve la página y una API simple. Los datos se guardan en Postgres (DATABASE_URL).
-// El código de acceso compartido se configura como variable de entorno CODIGO_ACCESO.
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 
 const PORT = process.env.PORT || 3000;
-const CODIGO = process.env.CODIGO_ACCESO || "";
 const DB_URL = process.env.DATABASE_URL || "";
 const pool = DB_URL ? new pg.Pool({ connectionString: DB_URL, max: 5 }) : null;
 if (!pool) console.error("Falta DATABASE_URL");
@@ -39,8 +37,6 @@ if (pool) for (const sem of SEMILLAS) {
   if (r.rowCount) await pool.query("insert into gastos (id, data) values ($1, $2) on conflict do nothing", [sem.id, sem.data]);
 }
 
-const hash = s => createHash("sha256").update(String(s)).digest();
-const codigoOk = dado => CODIGO !== "" && timingSafeEqual(hash(dado), hash(CODIGO));
 const str = (v, n) => String(v ?? "").slice(0, n);
 const num = v => { const x = Number(v); return Number.isFinite(x) ? x : null; };
 
@@ -85,9 +81,8 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/salud") return send(res, 200, { ok: true });
     if (!url.pathname.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
 
-    if (!CODIGO) return send(res, 500, { error: "Falta configurar CODIGO_ACCESO" });
     if (!pool) return send(res, 500, { error: "Falta configurar DATABASE_URL" });
-    if (!codigoOk(req.headers["x-codigo"] || "")) return send(res, 401, { error: "Código incorrecto" });
+    // Sin código de acceso: la app es libre para quien tenga el link.
     const ruta = url.pathname.slice(5);
 
     if (ruta === "socios" && req.method === "GET") return send(res, 200, SOCIOS);

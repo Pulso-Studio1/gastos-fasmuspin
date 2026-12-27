@@ -83,9 +83,8 @@ img.prev{max-width:160px;max-height:120px;border-radius:6px;margin-top:8px;displ
 <div id="login" class="login" hidden>
   <form class="card" id="lform" novalidate>
     <h1 style="font-size:32px">Aportes</h1>
-    <p class="note">Entrá con el código de acceso que te pasaron.</p>
-    <label for="lcod">Código de acceso</label><input id="lcod" type="password" autocomplete="current-password">
-    <label for="lyo" style="margin-top:12px">Tu nombre</label><input id="lyo" autocomplete="given-name" placeholder="Tu nombre">
+    <p class="note">Escribí tu nombre para entrar.</p>
+    <label for="lyo">Tu nombre</label><input id="lyo" autocomplete="given-name" placeholder="Tu nombre">
     <div class="row"><button class="main" type="submit">Entrar</button><span class="err" id="lerr" role="alert"></span></div>
   </form>
 </div>
@@ -180,12 +179,11 @@ const toUsd = g => { const m = +g.monto || 0; if (g.moneda === 'USD') return m; 
 let readOnly = false, db = true;
 let gastos = [], editId = null, editDoc = null, fotoBlob = null;
 const LS = { get(k){ try { return localStorage.getItem(k) || ''; } catch(e) { return ''; } }, set(k,v){ try { v ? localStorage.setItem(k,v) : localStorage.removeItem(k); } catch(e) {} } };
-let codigo = LS.get('famuspin-codigo'), yo = LS.get('famuspin-yo');
+let yo = LS.get('famuspin-yo'), codigo = yo;
 async function api(path, opt = {}) {
-  const r = await fetch('/api/' + path, {...opt, headers: {...(opt.headers || {}), 'x-codigo': codigo}});
+  const r = await fetch('/api/' + path, opt);
   let d = null; try { d = await r.json(); } catch(e) {}
-  if (r.status === 401) { pedirCodigo('El código no es correcto.'); throw {code:'auth'}; }
-  if (!r.ok) throw {code:'srv', message: d && d.error};
+    if (!r.ok) throw {code:'srv', message: d && d.error};
   return d;
 }
 
@@ -386,7 +384,7 @@ render();
 const fotos = {};
 async function verFoto(id){
   if (fotos[id]) return fotos[id];
-  try { const r = await fetch('/api/foto?id=' + encodeURIComponent(id), {headers:{'x-codigo': codigo}}); if (!r.ok) return null; return fotos[id] = URL.createObjectURL(await r.blob()); } catch(e) { return null; }
+  try { const r = await fetch('/api/foto?id=' + encodeURIComponent(id)); if (!r.ok) return null; return fotos[id] = URL.createObjectURL(await r.blob()); } catch(e) { return null; }
 }
 let ok = false;
 async function cargar(){
@@ -397,18 +395,18 @@ async function cargar(){
     render();
   } catch(e) { if (e.code !== 'auth') $('estado').textContent = ok ? 'Sin conexión, mostrando lo último' : 'Sin conexión'; }
 }
-function pedirCodigo(msg){ $('login').hidden = false; $('lerr').textContent = msg || ''; if (yo) $('lyo').value = yo; setTimeout(() => $('lcod').focus(), 50); }
+function pedirCodigo(msg){ $('login').hidden = false; $('lerr').textContent = msg || ''; if (yo) $('lyo').value = yo; setTimeout(() => $('lyo').focus(), 50); }
 $('lform').addEventListener('submit', async ev => {
   ev.preventDefault();
-  codigo = $('lcod').value.trim(); yo = $('lyo').value.trim();
-  if (!codigo || !yo) { $('lerr').textContent = 'Escribí el código y tu nombre.'; return; }
+  yo = $('lyo').value.trim(); codigo = yo;
+  if (!yo) { $('lerr').textContent = 'Escribí tu nombre.'; return; }
   $('lerr').textContent = 'Entrando…';
   try { armarSocios(await api('socios')); } catch(e) { if (e.code !== 'auth') $('lerr').textContent = 'No se pudo conectar. Probá de nuevo.'; return; }
-  LS.set('famuspin-codigo', codigo); LS.set('famuspin-yo', yo);
-  $('lcod').value = ''; $('login').hidden = true; $('lerr').textContent = '';
+  LS.set('famuspin-yo', yo);
+  $('login').hidden = true; $('lerr').textContent = '';
   cargar();
 });
-$('salir').addEventListener('click', () => { LS.set('famuspin-codigo', ''); codigo = ''; gastos = []; render(); pedirCodigo(''); });
+$('salir').addEventListener('click', () => { LS.set('famuspin-yo', ''); codigo = ''; gastos = []; render(); pedirCodigo(''); });
 if (codigo) api('socios').then(l => { armarSocios(l); cargar(); }).catch(e => { if (e.code !== 'auth') $('estado').textContent = 'Sin conexión'; }); else pedirCodigo('');
 setInterval(() => { if (!document.hidden && codigo) cargar(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && codigo) cargar(); });
