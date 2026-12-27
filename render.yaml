@@ -3,6 +3,8 @@ services:
     name: gastos-fasmuspin
     runtime: node
     plan: free
+    region: virginia
+    branch: main
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /salud
@@ -12,8 +14,12 @@ services:
           name: gastos-fasmuspin-db
           property: connectionString
       - key: CODIGO_ACCESO
-        sync: false
+        generateValue: true
 
 databases:
   - name: gastos-fasmuspin-db
     plan: free
+    region: virginia
+    postgresMajorVersion: "18"
+    databaseName: gastos_fasmuspin_db
+    user: gastos_fasmuspin_db_user
