@@ -8,8 +8,9 @@ import pg from "pg";
 
 const PORT = process.env.PORT || 3000;
 const CODIGO = process.env.CODIGO_ACCESO || "";
-if (!process.env.DATABASE_URL) { console.error("Falta DATABASE_URL"); process.exit(1); }
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+const DB_URL = process.env.DATABASE_URL || "";
+const pool = DB_URL ? new pg.Pool({ connectionString: DB_URL, max: 5 }) : null;
+if (!pool) console.error("Falta DATABASE_URL");
 
 const SOCIOS = [
   { id: "maximo", n: "Máximo", a: 102000, c: "#ff4f00" },
@@ -21,7 +22,7 @@ const SOCIOS = [
 const IDS = SOCIOS.map(s => s.id);
 const ID_OK = /^[a-z0-9-]{8,64}$/i;
 
-await pool.query(`
+if (pool) await pool.query(`
   create table if not exists gastos (id text primary key, data jsonb not null, actualizado timestamptz not null default now());
   create table if not exists fotos (id text primary key, tipo text not null, datos bytea not null, creado timestamptz not null default now());
 `);
@@ -73,6 +74,7 @@ http.createServer(async (req, res) => {
     if (!url.pathname.startsWith("/api/")) return send(res, 404, { error: "No encontrado" });
 
     if (!CODIGO) return send(res, 500, { error: "Falta configurar CODIGO_ACCESO" });
+    if (!pool) return send(res, 500, { error: "Falta configurar DATABASE_URL" });
     if (!codigoOk(req.headers["x-codigo"] || "")) return send(res, 401, { error: "Código incorrecto" });
     const ruta = url.pathname.slice(5);
 
