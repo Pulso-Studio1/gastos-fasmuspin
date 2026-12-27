@@ -25,7 +25,19 @@ const ID_OK = /^[a-z0-9-]{8,64}$/i;
 if (pool) await pool.query(`
   create table if not exists gastos (id text primary key, data jsonb not null, actualizado timestamptz not null default now());
   create table if not exists fotos (id text primary key, tipo text not null, datos bytea not null, creado timestamptz not null default now());
+  create table if not exists semillas (id text primary key, aplicada timestamptz not null default now());
 `);
+
+// Gastos iniciales que se cargan una sola vez (si después se borran, no vuelven).
+const SEMILLAS = [
+  { id: "anticipo-sociedad", data: { pagador: "maximo", concepto: "Anticipo de la sociedad", categoria: "Trámites, sociedad y escribano",
+    fecha: "2026-12-23", moneda: "ARS", monto: 2200000, tc: 1705, tipo: "Oficial", nota: "Dólar venta 1705", usd: 1290.32,
+    fotoId: null, autor: "Claude", creado: 1798000000000 } }
+];
+if (pool) for (const sem of SEMILLAS) {
+  const r = await pool.query("insert into semillas (id) values ($1) on conflict do nothing", [sem.id]);
+  if (r.rowCount) await pool.query("insert into gastos (id, data) values ($1, $2) on conflict do nothing", [sem.id, sem.data]);
+}
 
 const hash = s => createHash("sha256").update(String(s)).digest();
 const codigoOk = dado => CODIGO !== "" && timingSafeEqual(hash(dado), hash(CODIGO));
